@@ -13,13 +13,7 @@ import {
 } from "recharts";
 import type { ReactNode } from "react";
 import { Gauge } from "../components/Gauge";
-import {
-  composicao,
-  evolucao,
-  produtividade,
-  resumo,
-  tempoMedio,
-} from "../lib/mockData";
+import { useDashboard } from "../lib/api";
 
 const PINE = "#0b6b55";
 const PIE_CORES = ["#0b6b55", "#d99a00", "#4f7a6f", "#d9462c"];
@@ -36,6 +30,10 @@ function Bloco({ titulo, children }: { titulo: string; children: ReactNode }) {
 }
 
 export function Dashboard() {
+  const { resumo, produtividade, evolucao, composicao, tempoMedio } =
+    useDashboard();
+  const totalComposicao = composicao.reduce((s, c) => s + c.valor, 0) || 1;
+
   return (
     <div className="mx-auto max-w-[1160px] px-[22px]">
       {/* Herói: medidor + manchete */}
@@ -70,13 +68,18 @@ export function Dashboard() {
         <Kpi
           k={resumo.totalMes.toLocaleString("pt-BR")}
           l="Ativações no mês"
-          t="+8% vs. novembro"
+          t="no mês corrente"
         />
-        <Kpi k="Ana R." l="Analista do mês" t="320 pontos" borda />
+        <Kpi
+          k={resumo.analistaMes}
+          l="Analista do mês"
+          t={`${resumo.analistaMesPontos} pontos`}
+          borda
+        />
         <Kpi
           k={`${resumo.tempoMedioMin} min`}
           l="Tempo médio"
-          t="3 min mais rápido"
+          t="por ativação"
           borda
         />
         <Kpi
@@ -170,7 +173,7 @@ export function Dashboard() {
                     className="inline-block h-2.5 w-2.5"
                     style={{ background: PIE_CORES[i % PIE_CORES.length] }}
                   />
-                  {c.tipo} · {c.valor}%
+                  {c.tipo} · {Math.round((c.valor / totalComposicao) * 100)}%
                 </li>
               ))}
             </ul>
@@ -200,7 +203,7 @@ export function Dashboard() {
                 isAnimationActive={false}
               >
                 {tempoMedio.map((t, i) => (
-                  <Cell key={i} fill={t.acima ? "#d99a00" : PINE} />
+                  <Cell key={i} fill={t.min >= 18 ? "#d99a00" : PINE} />
                 ))}
               </Bar>
             </BarChart>
@@ -209,8 +212,8 @@ export function Dashboard() {
       </div>
 
       <div className="border-t border-rule py-3.5 pb-8 text-xs text-ink2">
-        Dados fictícios. Regiões neutras (REGIAO-01…); nenhum dado real de
-        cliente ou de rede.
+        Sem banco configurado, o painel mostra dados de demonstração (fictícios,
+        regiões neutras). Com o backend ligado ao Neon, os números são reais.
       </div>
     </div>
   );

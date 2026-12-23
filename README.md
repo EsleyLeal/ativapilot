@@ -73,6 +73,28 @@ O esquema das tabelas está em [`db/schema.sql`](db/schema.sql).
 | `npm run preview` | Serve o build |
 | `npm run typecheck` | Checagem de tipos (`tsc --noEmit`) |
 
+## Demo x dados reais
+
+Sem banco configurado, o app roda em **modo demonstração**: o painel e o placar mostram
+dados fictícios (de `src/lib/mockData`) e o formulário registra só na sessão do navegador.
+Assim o portfólio funciona sem depender de nada externo.
+
+Com o backend ligado ao Neon, os mesmos componentes passam a ler de `/api/dashboard` e o
+formulário grava via `/api/ativacoes` e `/api/tratativas` — sem trocar nada no frontend.
+
+## Colocar no ar (deploy)
+
+1. **Banco (Neon):** crie um projeto grátis em [neon.tech](https://neon.tech) e copie a
+   connection string (`postgres://…`).
+2. **Tabelas e dados de exemplo:** no SQL Editor do Neon, rode [`db/schema.sql`](db/schema.sql)
+   e depois [`db/seed.sql`](db/seed.sql) (o seed é fictício; pule-o se for usar dados reais).
+3. **Deploy (Vercel):** importe o repositório em [vercel.com](https://vercel.com) e, nas
+   *Environment Variables*, adicione `DATABASE_URL` com a string do passo 1.
+4. Pronto: o site publica, o `/api` conversa com o Neon e os números passam a ser reais.
+
+> Ainda em aberto antes de uso real: **autenticação** (hoje a ativação é atribuída ao primeiro
+> analista) e **validação forte** de entrada no backend.
+
 ## Segurança e privacidade
 
 - Segredos (string do banco etc.) só em variável de ambiente; nunca no código.

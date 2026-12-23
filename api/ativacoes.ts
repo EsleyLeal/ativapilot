@@ -2,7 +2,10 @@ import type { ApiRequest, ApiResponse } from "../lib/http";
 import { requireSql } from "../lib/db";
 
 // /api/ativacoes — GET lista as últimas; POST registra uma nova.
-// Esqueleto: a validação de entrada e a autenticação entram antes de ir para produção.
+//
+// Esqueleto: ainda SEM autenticação. Até existir login, a ativação é atribuída
+// ao primeiro analista ativo (placeholder). A validação de entrada forte também
+// é um próximo passo — não confiar no front.
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   const sql = requireSql();
 
@@ -11,19 +14,28 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       select id, cliente, tipo, concluida_logica, criada_em
       from ativacao
       order by criada_em desc
-      limit 50
-    `;
+      limit 50`;
     return res.status(200).json(linhas);
   }
 
   if (req.method === "POST") {
     const b = (req.body ?? {}) as Record<string, unknown>;
-    // TODO: validar cada campo no backend antes de gravar (nunca confiar no front).
+    if (!b.cliente || !b.dataAtivacao || !b.tipo) {
+      return res
+        .status(400)
+        .json({ erro: "cliente, dataAtivacao e tipo são obrigatórios." });
+    }
     const linhas = await sql`
-      insert into ativacao (analista_id, cliente, tecnico, data_ativacao, regiao_id, tipo, duracao_min, obs, concluida_logica)
-      values (${b.analistaId}, ${b.cliente}, ${b.tecnico}, ${b.dataAtivacao}, ${b.regiaoId}, ${b.tipo}, ${b.duracaoMin}, ${b.obs}, ${b.concluidaLogica ?? false})
-      returning id
-    `;
+      insert into ativacao
+        (analista_id, cliente, tecnico, data_ativacao, regiao_id, tipo, mac_onu, cto_porta, obs, concluida_logica, status)
+      values (
+        (select id from analista where ativo and papel='analista' order by nome limit 1),
+        ${b.cliente}, ${b.tecnico ?? null}, ${b.dataAtivacao},
+        (select id from regiao where nome=${b.regiao ?? ""} limit 1),
+        ${b.tipo}, ${b.macOnu ?? null}, ${b.ctoPorta ?? null}, ${b.obs ?? null},
+        true, 'concluida'
+      )
+      returning id`;
     return res.status(201).json(linhas[0]);
   }
 

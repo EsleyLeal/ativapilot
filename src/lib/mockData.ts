@@ -9,6 +9,8 @@ export const resumo = {
   analistasTurno: 5,
   concluidasPct: 96,
   pendentes: 51,
+  analistaMes: "Ana R.",
+  analistaMesPontos: 320,
 };
 
 export const produtividade = [

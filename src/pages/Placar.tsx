@@ -1,4 +1,5 @@
-import { placar, type LinhaPlacar } from "../lib/mockData";
+import { useDashboard } from "../lib/api";
+import { type LinhaPlacar } from "../lib/mockData";
 
 const TOTAL_LEDS = 10;
 
@@ -68,6 +69,7 @@ function Slat({ linha }: { linha: LinhaPlacar }) {
 }
 
 export function Placar() {
+  const { placar } = useDashboard();
   return (
     <div className="mx-auto max-w-[1160px] px-[22px]">
       <div className="flex items-baseline gap-3.5 pb-2.5 pt-6">

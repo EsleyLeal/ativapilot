@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import type { TipoAtivacao, TipoTratativa } from "../lib/types";
+import { postAtivacao, postTratativa } from "../lib/api";
 
 const REGIOES = ["REGIAO-01", "REGIAO-02", "REGIAO-03", "REGIAO-04"];
 
@@ -91,26 +92,41 @@ export function Registrar() {
     setErro(null);
   }
 
-  function submitAtivacao(e: FormEvent) {
+  async function submitAtivacao(e: FormEvent) {
     e.preventDefault();
     if (!aCliente || !aTecnico || !aData || !aTipo || !aRegiao) {
       setErro("Preencha os campos obrigatórios (*).");
       setMsg(null);
       return;
     }
+    const cliente = aCliente;
     const label = TIPOS_ATIVACAO.find((t) => t.v === aTipo)?.label ?? aTipo;
     setRegistros((r) => [
       {
         id: Date.now(),
         categoria: "ativacao",
-        titulo: aCliente,
+        titulo: cliente,
         tipo: label,
         quando: agora(),
       },
       ...r,
     ]);
-    setMsg(`Ativação de "${aCliente}" registrada.`);
+    const ok = await postAtivacao({
+      cliente,
+      tecnico: aTecnico,
+      dataAtivacao: aData,
+      tipo: aTipo,
+      regiao: aRegiao,
+      macOnu: aMac || undefined,
+      ctoPorta: aCto || undefined,
+      obs: aObs || undefined,
+    });
     setErro(null);
+    setMsg(
+      ok
+        ? `Ativação de "${cliente}" registrada e salva no banco.`
+        : `Ativação de "${cliente}" registrada (demo: sem backend, não persistiu).`,
+    );
     setACliente("");
     setATecnico("");
     setAData("");
@@ -121,26 +137,37 @@ export function Registrar() {
     setAObs("");
   }
 
-  function submitTratativa(e: FormEvent) {
+  async function submitTratativa(e: FormEvent) {
     e.preventDefault();
     if (!tCliente || !tData || !tTipo) {
       setErro("Preencha os campos obrigatórios (*).");
       setMsg(null);
       return;
     }
+    const cliente = tCliente;
     const label = TIPOS_TRATATIVA.find((t) => t.v === tTipo)?.label ?? tTipo;
     setRegistros((r) => [
       {
         id: Date.now(),
         categoria: "tratativa",
-        titulo: tCliente,
+        titulo: cliente,
         tipo: label,
         quando: agora(),
       },
       ...r,
     ]);
-    setMsg(`Tratativa de "${tCliente}" registrada.`);
+    const ok = await postTratativa({
+      clienteChamado: cliente,
+      data: tData,
+      tipo: tTipo,
+      obs: tObs || undefined,
+    });
     setErro(null);
+    setMsg(
+      ok
+        ? `Tratativa de "${cliente}" registrada e salva no banco.`
+        : `Tratativa de "${cliente}" registrada (demo: sem backend, não persistiu).`,
+    );
     setTCliente("");
     setTData("");
     setTTipo("");
