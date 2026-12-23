@@ -14,6 +14,7 @@ export default {
         pine: "#0b6b55",
         "pine-d": "#084e3f",
         amber: "#d99a00",
+        "amber-d": "#a87a00",
         coral: "#d9462c",
         board: "#14160f",
         board2: "#1d2016",

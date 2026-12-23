@@ -59,12 +59,13 @@ export interface Dica {
 
 function dicaSinal(valor: string): Dica | null {
   const n = parseFloat(valor);
-  if (!valor || isNaN(n)) return null;
-  const ok = n <= -8 && n >= -28;
-  return {
-    ok,
-    texto: ok ? "sinal dentro da faixa" : "sinal fora da faixa (-8 a -28 dBm)",
-  };
+  if (valor === "" || isNaN(n)) return null;
+  if (n > -8)
+    return { ok: false, texto: `${n} dBm — muito alto (ideal entre -8 e -25)` };
+  if (n >= -25) return { ok: true, texto: `${n} dBm — sinal bom` };
+  if (n >= -28)
+    return { ok: true, texto: `${n} dBm — margem baixa, ficar de olho` };
+  return { ok: false, texto: `${n} dBm — fora da faixa (abaixo de -28)` };
 }
 
 function dicaVendor(valor: string): Dica | null {
@@ -72,6 +73,60 @@ function dicaVendor(valor: string): Dica | null {
   if (!v) return null;
   return { ok: v !== "não identificado", texto: `vendor: ${v}` };
 }
+
+// Extrai o número do sinal de um texto colado, ex.: "Receive power(dBm)  -23.09" -> "-23.09"
+export function extrairSinal(texto: string): string {
+  const m = texto.match(/-?\d+(?:\.\d+)?/);
+  return m ? m[0] : "";
+}
+
+const IGNORAR_NOMES = ["de", "do", "da", "das", "dos", "e"];
+const semAcento = (s: string) =>
+  s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+// Gera o PPPoE no padrão do provedor: "primeiro.segundo␣␣␣␣␣primeiro+patrimônio".
+// As duas partes (usuário e senha) ficam separadas por espaços, prontas para copiar.
+export function gerarPppoe(cliente: string, patrimonio: string): string {
+  if (!cliente || !patrimonio) return "";
+  let nome = cliente;
+  if (nome.includes("-")) {
+    const partes = nome.split("-");
+    if (partes[0].trim() === "" || /^\d+$/.test(partes[0].trim())) {
+      nome = partes.slice(1).join("-").trim();
+    }
+  }
+  const nomes = nome
+    .split(" ")
+    .filter((n) => n.trim() !== "" && !IGNORAR_NOMES.includes(n.toLowerCase()));
+  if (nomes.length === 0) return "";
+  const primeiro = semAcento(nomes[0]).toLowerCase();
+  const segundo =
+    nomes.length >= 2 ? semAcento(nomes[1]).toLowerCase() : primeiro;
+  return `${primeiro}.${segundo}     ${primeiro}${patrimonio}`;
+}
+
+// Quando o PPPoE já existe no banco: acrescenta uma letra ao usuário para diferenciar.
+export function variarPppoe(pppoe: string): string {
+  const [usuario = "", senha = ""] = pppoe.split("     ");
+  const letra = "abcdefghijklmnopqrstuvwxyz"[Math.floor(Math.random() * 26)];
+  return `${usuario.toLowerCase()}${letra}     ${senha}`;
+}
+
+// Cores padrão de fibra (EIA/TIA) — informação pública, não confidencial.
+export const FIBRA_CORES = [
+  "Azul",
+  "Laranja",
+  "Verde",
+  "Marrom",
+  "Cinza",
+  "Branco",
+  "Vermelho",
+  "Preto",
+  "Amarelo",
+  "Violeta",
+  "Rosa",
+  "Aqua",
+];
 
 export type TipoCampo = "text" | "number" | "date" | "textarea" | "select";
 
@@ -84,6 +139,9 @@ export interface Campo {
   placeholder?: string;
   mostrarSe?: (d: Dados) => boolean;
   dica?: (valor: string) => Dica | null;
+  // "maiusc": padroniza em CAIXA ALTA ao digitar. "sinal": aceita colar o texto
+  // do equipamento (ex.: "Receive power(dBm) -23.09") e extrai só o número.
+  normalizar?: "maiusc" | "sinal";
 }
 
 export type Dados = Record<string, string>;
@@ -96,6 +154,8 @@ export interface Servico {
   // Para o fluxo único: como registrar no painel.
   tipoAtivacao: string;
   tituloRegistro: (d: Dados) => string;
+  // Serviços com UI própria (ex.: Verificação de CTO) têm formulário dedicado.
+  custom?: boolean;
 }
 
 const g = (d: Dados, k: string) => d[k] ?? "";
@@ -115,6 +175,7 @@ const nome = {
   tipo: "text" as const,
   obrig: true,
   placeholder: "Ex.: Cliente Fictício 123",
+  normalizar: "maiusc" as const,
 };
 const tec = {
   key: "technician",
@@ -122,6 +183,7 @@ const tec = {
   tipo: "text" as const,
   obrig: true,
   placeholder: "Ex.: Téc. 07",
+  normalizar: "maiusc" as const,
 };
 const codigo = {
   key: "code",
@@ -129,6 +191,7 @@ const codigo = {
   tipo: "text" as const,
   obrig: true,
   placeholder: "Ex.: 4567",
+  normalizar: "maiusc" as const,
 };
 const fhtt = {
   key: "fhtt",
@@ -137,6 +200,7 @@ const fhtt = {
   obrig: true,
   placeholder: "Ex.: FHTT0000AAAA",
   dica: dicaVendor,
+  normalizar: "maiusc" as const,
 };
 const oltCampo = {
   key: "olt",
@@ -175,9 +239,11 @@ export const SERVICOS: Servico[] = [
       fhtt,
       {
         key: "patrimony",
-        label: "Patrimônio",
+        label: "Patrimônio do roteador",
         tipo: "text",
-        placeholder: "opcional",
+        obrig: true,
+        placeholder: "Ex.: 102030 (gera o PPPoE)",
+        normalizar: "maiusc",
       },
       topologia,
       wifi,
@@ -187,16 +253,24 @@ export const SERVICOS: Servico[] = [
         tipo: "text",
         obrig: true,
         placeholder: "Ex.: CTO-07 / P3",
+        normalizar: "maiusc",
       },
       oltCampo,
-      { key: "pppoe", label: "PPPoE", tipo: "text", obrig: true },
+      {
+        key: "pppoe",
+        label: "PPPoE (gerado automaticamente — usuário␣␣senha)",
+        tipo: "text",
+        obrig: true,
+        placeholder: "Preencha Cliente e Patrimônio",
+      },
       {
         key: "signalStrength",
         label: "Sinal da ONU (dBm)",
-        tipo: "number",
+        tipo: "text",
         obrig: true,
-        placeholder: "Ex.: -21",
+        placeholder: "Cole a linha do equipamento ou digite -21",
         dica: dicaSinal,
+        normalizar: "sinal",
       },
     ],
     gerar: (d) =>
@@ -302,56 +376,9 @@ export const SERVICOS: Servico[] = [
     label: "Verificação de CTO",
     tipoAtivacao: "suporte_rede",
     tituloRegistro: (d) => `CTO ${g(d, "cto")}`,
-    campos: [
-      tec,
-      oltCampo,
-      { key: "cto", label: "CTO", tipo: "text", obrig: true },
-      {
-        key: "ctoType",
-        label: "Tipo de CTO",
-        tipo: "select",
-        obrig: true,
-        opcoes: TIPOS_CTO,
-      },
-      { key: "streetAddress", label: "Rua", tipo: "text" },
-      { key: "referencePoint", label: "Ponto de referência", tipo: "text" },
-      { key: "slot", label: "Slot", tipo: "text" },
-      { key: "pon", label: "PON", tipo: "text" },
-      {
-        key: "ports",
-        label: "Portas (conectorizada)",
-        tipo: "textarea",
-        placeholder: "1 - cliente\n2 - livre\n...",
-        mostrarSe: (d) => g(d, "ctoType") === "conectorizada",
-      },
-      {
-        key: "fusion",
-        label: "Fusão de fibras (fusionada)",
-        tipo: "textarea",
-        placeholder: "Azul - ...\nLaranja - ...",
-        mostrarSe: (d) => g(d, "ctoType") === "fusionada",
-      },
-    ],
-    gerar: (d) =>
-      [
-        `VERIFICAÇÃO CTO ${g(d, "ctoType").toUpperCase()} REALIZADA COM SUCESSO!`,
-        `TECNICO - ${g(d, "technician")}`,
-        `OLT - ${g(d, "olt")}`,
-        `CTO - ${g(d, "cto")}`,
-        g(d, "streetAddress") ? `RUA - ${g(d, "streetAddress")}` : null,
-        g(d, "referencePoint")
-          ? `PONTO DE REFERENCIA - ${g(d, "referencePoint")}`
-          : null,
-        `SLOT - ${g(d, "slot")}   PON - ${g(d, "pon")}`,
-        g(d, "ctoType") === "conectorizada" && g(d, "ports")
-          ? `\nPORTAS:\n${g(d, "ports")}`
-          : null,
-        g(d, "ctoType") === "fusionada" && g(d, "fusion")
-          ? `\nFUSÃO DE FIBRAS:\n${g(d, "fusion")}`
-          : null,
-      ]
-        .filter(Boolean)
-        .join("\n"),
+    custom: true,
+    campos: [],
+    gerar: () => "",
   },
   {
     id: "equipment-change",
@@ -501,3 +528,99 @@ export const SERVICOS: Servico[] = [
         .join("\n"),
   },
 ];
+
+// ---------- Verificação de CTO (formulário dedicado) ----------
+
+export interface PortaCto {
+  nome: string;
+  cancelado: boolean;
+  semCodigo: boolean;
+}
+export interface FibraCto {
+  cor: string;
+  nome: string;
+  cancelado: boolean;
+  semCodigo: boolean;
+}
+export interface CtoEstado {
+  technician: string;
+  olt: string;
+  cto: string;
+  referencePoint: string;
+  streetAddress: string;
+  oltVendor: "Huawei" | "Fiberhome" | "";
+  frame: string;
+  slot: string;
+  pon: string;
+  modo: "conectorizada" | "fusionada";
+  qtdPortas: 8 | 16;
+  portas: PortaCto[];
+  foraPon: string;
+  fibras: FibraCto[];
+}
+
+export function ctoEstadoInicial(): CtoEstado {
+  return {
+    technician: "",
+    olt: "",
+    cto: "",
+    referencePoint: "",
+    streetAddress: "",
+    oltVendor: "",
+    frame: "",
+    slot: "",
+    pon: "",
+    modo: "conectorizada",
+    qtdPortas: 8,
+    portas: Array.from({ length: 8 }, () => ({
+      nome: "",
+      cancelado: false,
+      semCodigo: false,
+    })),
+    fibras: [],
+    foraPon: "",
+  };
+}
+
+const flags = (base: string, cancelado: boolean, semCodigo: boolean) =>
+  [
+    cancelado ? "Validar porta com o responsável" : "",
+    base,
+    semCodigo ? "SEM CÓDIGO" : "",
+  ]
+    .filter(Boolean)
+    .join(" - ");
+
+export function gerarCto(e: CtoEstado): string {
+  const linhas: (string | null)[] = [
+    `VERIFICAÇÃO CTO ${e.modo.toUpperCase()} REALIZADA COM SUCESSO!`,
+    `TECNICO - ${e.technician}`,
+    `OLT - ${e.olt}`,
+    `CTO - ${e.cto}`,
+    e.streetAddress ? `RUA - ${e.streetAddress}` : null,
+    e.referencePoint ? `PONTO DE REFERENCIA - ${e.referencePoint}` : null,
+    e.oltVendor ? `FABRICANTE - ${e.oltVendor}` : null,
+    e.oltVendor === "Huawei" && e.frame ? `FRAME - ${e.frame}` : null,
+    e.slot || e.pon ? `SLOT - ${e.slot}   PON - ${e.pon}` : null,
+  ];
+
+  if (e.modo === "conectorizada") {
+    linhas.push("", "PORTAS:");
+    e.portas.forEach((p, i) => {
+      const corpo = flags(p.nome.trim(), p.cancelado, p.semCodigo);
+      linhas.push(`${i + 1} - ${corpo || "LIVRE"}`);
+    });
+    if (e.foraPon.trim()) linhas.push(`FORA NA PON - ${e.foraPon.trim()}`);
+  } else {
+    linhas.push("", "FUSÃO DE FIBRAS:");
+    e.fibras.forEach((f, idx) => {
+      const iguaisAntes =
+        e.fibras.slice(0, idx).filter((x) => x.cor === f.cor).length + 1;
+      const corLabel = iguaisAntes > 1 ? `${f.cor} ${iguaisAntes}` : f.cor;
+      const base = f.nome.trim() ? `${corLabel} - ${f.nome.trim()}` : corLabel;
+      linhas.push(flags(base, f.cancelado, f.semCodigo));
+    });
+  }
+
+  return linhas.filter((l) => l !== null).join("\n");
+}
