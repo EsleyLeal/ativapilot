@@ -6,26 +6,62 @@ import {
   gerarCto,
   ctoEstadoInicial,
   type CtoEstado,
+  type PortaCto,
   type FibraCto,
   type Servico,
 } from "../lib/provisionamento";
 
 const inputCls =
-  "w-full border border-rule bg-panel px-3 py-2 text-[14px] text-ink outline-none focus:border-pine";
-const labelCls = "mb-1 block font-display text-[13px] font-bold";
+  "w-full border border-rule bg-panel px-2.5 py-1.5 text-[13px] text-ink outline-none focus:border-pine";
+const labelCls = "mb-1 block font-display text-[12px] font-bold text-ink2";
 const maiusc = (s: string) => s.toUpperCase();
 
 const oltLabel = (o: (typeof OLT_OPTIONS)[number]) =>
   `${o.name} (${o.vendor}${o.type ? " · " + o.type : ""})`;
 
+// Cores das fibras só para exibição (padrão EIA/TIA) — informação pública.
+const CORES_HEX: Record<string, string> = {
+  Azul: "#2f6fed",
+  Laranja: "#ea7317",
+  Verde: "#16a34a",
+  Marrom: "#8b5a2b",
+  Cinza: "#9ca3af",
+  Branco: "#eef0f2",
+  Vermelho: "#dc2626",
+  Preto: "#111827",
+  Amarelo: "#eab308",
+  Violeta: "#7c3aed",
+  Rosa: "#ec4899",
+  Aqua: "#22d3ee",
+};
+
+// Estado de uma porta/fibra: OK → Validar → Sem código → OK.
+function proximoStatus(c: boolean, s: boolean) {
+  if (!c && !s) return { cancelado: true, semCodigo: false };
+  if (c && !s) return { cancelado: false, semCodigo: true };
+  return { cancelado: false, semCodigo: false };
+}
+function corStatus(nome: string, c: boolean, s: boolean) {
+  if (s) return "coral";
+  if (c) return "amber";
+  if (nome.trim()) return "pine";
+  return "livre";
+}
+const BADGE: Record<string, string> = {
+  coral: "bg-coral text-white",
+  amber: "bg-amber text-ink",
+  pine: "bg-pine text-paper",
+  livre: "bg-rule text-ink2",
+};
+const CELULA: Record<string, string> = {
+  coral: "border-coral bg-coral/10",
+  amber: "border-amber bg-amber/10",
+  pine: "border-pine bg-pine/10",
+  livre: "border-rule bg-panel",
+};
+
 export function CtoVerificacao({ servico }: { servico: Servico }) {
   const [e, setE] = useState<CtoEstado>(ctoEstadoInicial);
-  const [nova, setNova] = useState<FibraCto>({
-    cor: "",
-    nome: "",
-    cancelado: false,
-    semCodigo: false,
-  });
   const [saida, setSaida] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -34,7 +70,6 @@ export function CtoVerificacao({ servico }: { servico: Servico }) {
   function patch(p: Partial<CtoEstado>) {
     setE((prev) => ({ ...prev, ...p }));
   }
-
   function setQtd(q: 8 | 16) {
     setE((prev) => ({
       ...prev,
@@ -46,22 +81,44 @@ export function CtoVerificacao({ servico }: { servico: Servico }) {
       ),
     }));
   }
-
-  function setPorta(i: number, p: Partial<CtoEstado["portas"][number]>) {
+  function setPorta(i: number, p: Partial<PortaCto>) {
     setE((prev) => ({
       ...prev,
       portas: prev.portas.map((x, idx) => (idx === i ? { ...x, ...p } : x)),
     }));
   }
-
-  function addFibra() {
-    if (!nova.cor) return;
-    if (!nova.nome.trim() && !nova.cancelado && !nova.semCodigo) return;
-    if (e.fibras.filter((f) => f.cor === nova.cor).length >= 2) return;
-    setE((prev) => ({ ...prev, fibras: [...prev.fibras, nova] }));
-    setNova({ cor: "", nome: "", cancelado: false, semCodigo: false });
+  function ciclarPorta(i: number) {
+    setE((prev) => ({
+      ...prev,
+      portas: prev.portas.map((x, idx) =>
+        idx === i ? { ...x, ...proximoStatus(x.cancelado, x.semCodigo) } : x,
+      ),
+    }));
   }
-
+  function addFibra(cor: string) {
+    if (e.fibras.filter((f) => f.cor === cor).length >= 2) return;
+    setE((prev) => ({
+      ...prev,
+      fibras: [
+        ...prev.fibras,
+        { cor, nome: "", cancelado: false, semCodigo: false },
+      ],
+    }));
+  }
+  function setFibra(i: number, p: Partial<FibraCto>) {
+    setE((prev) => ({
+      ...prev,
+      fibras: prev.fibras.map((x, idx) => (idx === i ? { ...x, ...p } : x)),
+    }));
+  }
+  function ciclarFibra(i: number) {
+    setE((prev) => ({
+      ...prev,
+      fibras: prev.fibras.map((x, idx) =>
+        idx === i ? { ...x, ...proximoStatus(x.cancelado, x.semCodigo) } : x,
+      ),
+    }));
+  }
   function removeFibra(i: number) {
     setE((prev) => ({
       ...prev,
@@ -83,7 +140,6 @@ export function CtoVerificacao({ servico }: { servico: Servico }) {
     setErro(null);
     setSaida(gerarCto(e));
     setCopiado(false);
-
     const ok = await postAtivacao({
       cliente: `CTO ${e.cto}`,
       tecnico: e.technician || undefined,
@@ -115,7 +171,7 @@ export function CtoVerificacao({ servico }: { servico: Servico }) {
     <button
       type="button"
       onClick={() => patch({ modo })}
-      className={`px-4 py-2 font-display text-[13px] font-bold ${
+      className={`px-3.5 py-1.5 font-display text-[13px] font-bold ${
         e.modo === modo
           ? "bg-ink text-paper"
           : "border border-rule bg-panel text-ink2 hover:text-ink"
@@ -129,7 +185,7 @@ export function CtoVerificacao({ servico }: { servico: Servico }) {
     <>
       {(msg || erro) && (
         <div
-          className={`mb-5 border-l-4 px-4 py-3 text-[14px] ${
+          className={`mb-4 border-l-4 px-4 py-2.5 text-[13px] ${
             erro
               ? "border-coral bg-coral/10 text-coral"
               : "border-pine bg-pine/10 text-pine-d"
@@ -139,10 +195,10 @@ export function CtoVerificacao({ servico }: { servico: Servico }) {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-8 md:grid-cols-[1fr_380px]">
-        <div className="space-y-5">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-[1fr_360px]">
+        <div className="space-y-4">
           {/* Cabeçalho */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <label className="block">
               <span className={labelCls}>
                 Técnico<span className="text-coral"> *</span>
@@ -153,10 +209,21 @@ export function CtoVerificacao({ servico }: { servico: Servico }) {
                 onChange={(ev) =>
                   patch({ technician: maiusc(ev.target.value) })
                 }
-                placeholder="Ex.: Téc. 07"
+                placeholder="Téc. 07"
               />
             </label>
             <label className="block">
+              <span className={labelCls}>
+                CTO<span className="text-coral"> *</span>
+              </span>
+              <input
+                className={inputCls}
+                value={e.cto}
+                onChange={(ev) => patch({ cto: maiusc(ev.target.value) })}
+                placeholder="CTO-07"
+              />
+            </label>
+            <label className="col-span-2 block">
               <span className={labelCls}>
                 OLT<span className="text-coral"> *</span>
               </span>
@@ -174,27 +241,6 @@ export function CtoVerificacao({ servico }: { servico: Servico }) {
               </select>
             </label>
             <label className="block">
-              <span className={labelCls}>
-                CTO<span className="text-coral"> *</span>
-              </span>
-              <input
-                className={inputCls}
-                value={e.cto}
-                onChange={(ev) => patch({ cto: maiusc(ev.target.value) })}
-                placeholder="Ex.: CTO-07"
-              />
-            </label>
-            <label className="block">
-              <span className={labelCls}>Ponto de referência</span>
-              <input
-                className={inputCls}
-                value={e.referencePoint}
-                onChange={(ev) =>
-                  patch({ referencePoint: maiusc(ev.target.value) })
-                }
-              />
-            </label>
-            <label className="block sm:col-span-2">
               <span className={labelCls}>Rua</span>
               <input
                 className={inputCls}
@@ -204,218 +250,210 @@ export function CtoVerificacao({ servico }: { servico: Servico }) {
                 }
               />
             </label>
+            <label className="block">
+              <span className={labelCls}>Referência</span>
+              <input
+                className={inputCls}
+                value={e.referencePoint}
+                onChange={(ev) =>
+                  patch({ referencePoint: maiusc(ev.target.value) })
+                }
+              />
+            </label>
           </div>
 
-          {/* Fabricante da OLT */}
-          <div>
-            <span className={labelCls}>Fabricante da OLT</span>
-            <div className="flex gap-2">
-              {(["Huawei", "Fiberhome"] as const).map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  onClick={() => patch({ oltVendor: v })}
-                  className={`px-4 py-2 font-display text-[13px] font-bold ${
-                    e.oltVendor === v
-                      ? "bg-pine text-paper"
-                      : "border border-rule bg-panel text-ink2 hover:text-ink"
-                  }`}
-                >
-                  {v}
-                </button>
-              ))}
-            </div>
-            {e.oltVendor && (
-              <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                {e.oltVendor === "Huawei" && (
-                  <label className="block">
-                    <span className={labelCls}>FRAME</span>
-                    <input
-                      className={inputCls}
-                      value={e.frame}
-                      onChange={(ev) => patch({ frame: ev.target.value })}
-                    />
-                  </label>
-                )}
-                <label className="block">
-                  <span className={labelCls}>SLOT</span>
-                  <input
-                    className={inputCls}
-                    value={e.slot}
-                    onChange={(ev) => patch({ slot: ev.target.value })}
-                  />
-                </label>
-                <label className="block">
-                  <span className={labelCls}>PON</span>
-                  <input
-                    className={inputCls}
-                    value={e.pon}
-                    onChange={(ev) => patch({ pon: ev.target.value })}
-                  />
-                </label>
+          {/* Fabricante + localização PON */}
+          <div className="flex flex-wrap items-end gap-3">
+            <div>
+              <span className={labelCls}>Fabricante</span>
+              <div className="flex gap-1.5">
+                {(["Huawei", "Fiberhome"] as const).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => patch({ oltVendor: v })}
+                    className={`px-3 py-1.5 font-display text-[12px] font-bold ${
+                      e.oltVendor === v
+                        ? "bg-pine text-paper"
+                        : "border border-rule bg-panel text-ink2 hover:text-ink"
+                    }`}
+                  >
+                    {v}
+                  </button>
+                ))}
               </div>
+            </div>
+            {e.oltVendor === "Huawei" && (
+              <Mini
+                label="FRAME"
+                value={e.frame}
+                onChange={(v) => patch({ frame: v })}
+              />
+            )}
+            {e.oltVendor && (
+              <>
+                <Mini
+                  label="SLOT"
+                  value={e.slot}
+                  onChange={(v) => patch({ slot: v })}
+                />
+                <Mini
+                  label="PON"
+                  value={e.pon}
+                  onChange={(v) => patch({ pon: v })}
+                />
+              </>
             )}
           </div>
 
-          {/* Abas conectorizada / fusionada */}
-          <div>
-            <div className="mb-3 flex gap-2">
-              {tab("conectorizada", "Conectorizada")}
-              {tab("fusionada", "Fusão de fibras")}
-            </div>
+          {/* Abas */}
+          <div className="flex gap-1.5">
+            {tab("conectorizada", "Conectorizada")}
+            {tab("fusionada", "Fusão de fibras")}
+          </div>
 
-            {e.modo === "conectorizada" ? (
-              <div className="space-y-3 border border-rule bg-panel p-4">
-                <div>
-                  <span className={labelCls}>Quantidade de portas</span>
-                  <div className="flex gap-2">
-                    {([8, 16] as const).map((q) => (
-                      <button
-                        key={q}
-                        type="button"
-                        onClick={() => setQtd(q)}
-                        className={`px-4 py-1.5 font-display text-[13px] font-bold ${
-                          e.qtdPortas === q
-                            ? "bg-ink text-paper"
-                            : "border border-rule text-ink2 hover:text-ink"
-                        }`}
-                      >
-                        {q} portas
-                      </button>
-                    ))}
-                  </div>
+          {e.modo === "conectorizada" ? (
+            <div className="space-y-3 border border-rule bg-panel p-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex gap-1.5">
+                  {([8, 16] as const).map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => setQtd(q)}
+                      className={`px-3 py-1 font-display text-[12px] font-bold ${
+                        e.qtdPortas === q
+                          ? "bg-ink text-paper"
+                          : "border border-rule text-ink2 hover:text-ink"
+                      }`}
+                    >
+                      {q} portas
+                    </button>
+                  ))}
                 </div>
-                <div className="space-y-2">
-                  {e.portas.map((p, i) => (
-                    <div key={i} className="flex items-center gap-2">
-                      <span className="w-6 text-right font-display text-[13px] font-bold text-ink2">
+                <Legenda />
+              </div>
+
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {e.portas.map((p, i) => {
+                  const cor = corStatus(p.nome, p.cancelado, p.semCodigo);
+                  return (
+                    <div
+                      key={i}
+                      className={`flex items-center gap-1.5 border px-1.5 py-1 ${CELULA[cor]}`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => ciclarPorta(i)}
+                        title="Clique para mudar o estado (OK → Validar → Sem código)"
+                        className={`h-6 w-6 shrink-0 font-display text-[12px] font-bold ${BADGE[cor]}`}
+                      >
                         {i + 1}
-                      </span>
+                      </button>
                       <input
-                        className={`${inputCls} flex-1`}
+                        className="w-full bg-transparent px-1 py-0.5 text-[13px] text-ink outline-none placeholder:text-ink2/60"
                         value={p.nome}
                         onChange={(ev) =>
                           setPorta(i, { nome: maiusc(ev.target.value) })
                         }
-                        placeholder={`Cliente na porta ${i + 1}`}
+                        placeholder={`Porta ${i + 1}`}
                       />
-                      <Check
-                        label="Cancelado"
-                        checked={p.cancelado}
-                        onChange={(v) => setPorta(i, { cancelado: v })}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <label className="block">
+                <span className={labelCls}>Fora na PON</span>
+                <textarea
+                  className={`${inputCls} h-14 resize-none`}
+                  value={e.foraPon}
+                  onChange={(ev) => patch({ foraPon: maiusc(ev.target.value) })}
+                  placeholder="Clientes fora da PON"
+                />
+              </label>
+            </div>
+          ) : (
+            <div className="space-y-3 border border-rule bg-panel p-3">
+              <div>
+                <span className={labelCls}>
+                  Clique na cor para adicionar a fibra (máx. 2 por cor)
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {FIBRA_CORES.map((c) => {
+                    const cheio =
+                      e.fibras.filter((f) => f.cor === c).length >= 2;
+                    return (
+                      <button
+                        key={c}
+                        type="button"
+                        disabled={cheio}
+                        onClick={() => addFibra(c)}
+                        title={c}
+                        className={`flex items-center gap-1 border px-2 py-1 text-[12px] ${
+                          cheio
+                            ? "cursor-not-allowed border-rule opacity-40"
+                            : "border-rule hover:border-ink"
+                        }`}
+                      >
+                        <span
+                          className="h-3 w-3 rounded-sm border border-black/20"
+                          style={{ background: CORES_HEX[c] }}
+                        />
+                        {c}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {e.fibras.length > 0 && (
+                <div className="space-y-1.5">
+                  {e.fibras.map((f, i) => (
+                    <div
+                      key={i}
+                      className="flex items-center gap-1.5 border border-rule bg-paper px-1.5 py-1"
+                    >
+                      <span
+                        className="h-5 w-5 shrink-0 rounded-sm border border-black/20"
+                        style={{ background: CORES_HEX[f.cor] }}
+                        title={f.cor}
                       />
-                      <Check
-                        label="SC"
-                        checked={p.semCodigo}
-                        onChange={(v) => setPorta(i, { semCodigo: v })}
+                      <span className="w-16 shrink-0 font-display text-[12px] font-bold">
+                        {f.cor}
+                      </span>
+                      <input
+                        className="w-full bg-transparent px-1 py-0.5 text-[13px] text-ink outline-none placeholder:text-ink2/60"
+                        value={f.nome}
+                        onChange={(ev) =>
+                          setFibra(i, { nome: maiusc(ev.target.value) })
+                        }
+                        placeholder="Cliente"
                       />
+                      <StatusChip
+                        cancelado={f.cancelado}
+                        semCodigo={f.semCodigo}
+                        onClick={() => ciclarFibra(i)}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeFibra(i)}
+                        className="shrink-0 px-1 font-display text-[12px] font-bold text-coral"
+                        title="Remover"
+                      >
+                        ✕
+                      </button>
                     </div>
                   ))}
                 </div>
-                <label className="block">
-                  <span className={labelCls}>Fora na PON</span>
-                  <textarea
-                    className={`${inputCls} h-16 resize-none`}
-                    value={e.foraPon}
-                    onChange={(ev) =>
-                      patch({ foraPon: maiusc(ev.target.value) })
-                    }
-                    placeholder="Clientes fora da PON"
-                  />
-                </label>
-              </div>
-            ) : (
-              <div className="space-y-3 border border-rule bg-panel p-4">
-                {e.fibras.length > 0 && (
-                  <ul className="space-y-1.5">
-                    {e.fibras.map((f, i) => (
-                      <li
-                        key={i}
-                        className="flex items-center justify-between border border-rule bg-paper px-3 py-1.5 text-[13px]"
-                      >
-                        <span>
-                          <b>{f.cor}</b>
-                          {f.nome && ` – ${f.nome}`}
-                          {f.cancelado && " · validar"}
-                          {f.semCodigo && " · SC"}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => removeFibra(i)}
-                          className="font-display text-[12px] font-bold text-coral"
-                        >
-                          remover
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <label className="block">
-                    <span className={labelCls}>Cor da fibra</span>
-                    <select
-                      className={inputCls}
-                      value={nova.cor}
-                      onChange={(ev) =>
-                        setNova((n) => ({ ...n, cor: ev.target.value }))
-                      }
-                    >
-                      <option value="">Selecione a cor…</option>
-                      {FIBRA_CORES.map((c) => (
-                        <option
-                          key={c}
-                          value={c}
-                          disabled={
-                            e.fibras.filter((f) => f.cor === c).length >= 2
-                          }
-                        >
-                          {c}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="block">
-                    <span className={labelCls}>Cliente</span>
-                    <input
-                      className={inputCls}
-                      value={nova.nome}
-                      onChange={(ev) =>
-                        setNova((n) => ({
-                          ...n,
-                          nome: maiusc(ev.target.value),
-                        }))
-                      }
-                      placeholder="Nome do cliente"
-                    />
-                  </label>
-                </div>
-                <div className="flex items-center gap-4">
-                  <Check
-                    label="Cancelado"
-                    checked={nova.cancelado}
-                    onChange={(v) => setNova((n) => ({ ...n, cancelado: v }))}
-                  />
-                  <Check
-                    label="SC"
-                    checked={nova.semCodigo}
-                    onChange={(v) => setNova((n) => ({ ...n, semCodigo: v }))}
-                  />
-                  <button
-                    type="button"
-                    onClick={addFibra}
-                    className="ml-auto border border-ink px-4 py-1.5 font-display text-[13px] font-bold hover:bg-ink hover:text-paper"
-                  >
-                    Adicionar fibra
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          )}
 
           <button
             type="button"
             onClick={gerar}
-            className="bg-pine px-5 py-2.5 font-display text-[14px] font-bold text-paper hover:bg-pine-d"
+            className="bg-pine px-5 py-2 font-display text-[14px] font-bold text-paper hover:bg-pine-d"
           >
             Gerar verificação
           </button>
@@ -437,12 +475,12 @@ export function CtoVerificacao({ servico }: { servico: Servico }) {
             )}
           </div>
           {saida ? (
-            <pre className="whitespace-pre-wrap border-2 border-ink bg-board p-4 font-sans text-[13px] leading-relaxed text-boardink">
+            <pre className="whitespace-pre-wrap border-2 border-ink bg-board2 p-4 font-sans text-[13px] leading-relaxed text-boardink">
               {saida}
             </pre>
           ) : (
             <div className="border border-dashed border-rule bg-panel p-4 text-[13px] text-ink2">
-              Preencha a CTO e clique em <b>Gerar verificação</b>.
+              Monte a CTO e clique em <b>Gerar verificação</b>.
             </div>
           )}
         </aside>
@@ -451,24 +489,63 @@ export function CtoVerificacao({ servico }: { servico: Servico }) {
   );
 }
 
-function Check({
+function Mini({
   label,
-  checked,
+  value,
   onChange,
 }: {
   label: string;
-  checked: boolean;
-  onChange: (v: boolean) => void;
+  value: string;
+  onChange: (v: string) => void;
 }) {
   return (
-    <label className="flex items-center gap-1 text-[12px] text-ink2">
+    <label className="block">
+      <span className={labelCls}>{label}</span>
       <input
-        type="checkbox"
-        checked={checked}
-        onChange={(ev) => onChange(ev.target.checked)}
-        className="accent-pine"
+        className="w-20 border border-rule bg-panel px-2 py-1.5 text-[13px] text-ink outline-none focus:border-pine"
+        value={value}
+        onChange={(ev) => onChange(ev.target.value)}
       />
-      {label}
     </label>
+  );
+}
+
+function StatusChip({
+  cancelado,
+  semCodigo,
+  onClick,
+}: {
+  cancelado: boolean;
+  semCodigo: boolean;
+  onClick: () => void;
+}) {
+  const cor = semCodigo ? "coral" : cancelado ? "amber" : "livre";
+  const txt = semCodigo ? "S/ cód" : cancelado ? "Validar" : "OK";
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title="OK → Validar → Sem código"
+      className={`shrink-0 px-2 py-0.5 font-display text-[11px] font-bold ${BADGE[cor]}`}
+    >
+      {txt}
+    </button>
+  );
+}
+
+function Legenda() {
+  const item = (cls: string, txt: string) => (
+    <span className="flex items-center gap-1 text-[11px] text-ink2">
+      <span className={`h-2.5 w-2.5 ${cls}`} />
+      {txt}
+    </span>
+  );
+  return (
+    <div className="flex flex-wrap gap-2.5">
+      {item("bg-pine", "cliente")}
+      {item("bg-rule", "livre")}
+      {item("bg-amber", "validar")}
+      {item("bg-coral", "s/ código")}
+    </div>
   );
 }

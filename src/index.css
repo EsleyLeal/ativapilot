@@ -2,7 +2,34 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Paleta por variáveis (canais RGB) — troca o app inteiro entre claro e escuro.
+   Claro = versão suave (menos brilho, pedido dos analistas). Escuro = cores do board. */
 @layer base {
+  :root {
+    --paper: 217 213 201;
+    --panel: 228 224 214;
+    --ink: 27 26 23;
+    --ink2: 81 77 70;
+    --rule: 192 187 172;
+    --pine: 11 107 85;
+    --pine-d: 8 78 63;
+    --amber: 217 154 0;
+    --amber-d: 168 122 0;
+    --coral: 217 70 44;
+  }
+  :root[data-theme="dark"] {
+    --paper: 20 22 15;
+    --panel: 29 32 22;
+    --ink: 236 232 219;
+    --ink2: 143 145 127;
+    --rule: 49 53 39;
+    --pine: 47 208 166;
+    --pine-d: 39 179 145;
+    --amber: 229 174 46;
+    --amber-d: 201 150 30;
+    --coral: 232 103 79;
+  }
+
   body {
     @apply bg-paper text-ink font-sans;
     font-feature-settings: "tnum" 1;

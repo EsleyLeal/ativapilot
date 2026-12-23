@@ -6,16 +6,18 @@ export default {
   theme: {
     extend: {
       colors: {
-        paper: "#e7e4da",
-        panel: "#f4f2ec",
-        ink: "#1b1a17",
-        ink2: "#55514a",
-        rule: "#cbc6b8",
-        pine: "#0b6b55",
-        "pine-d": "#084e3f",
-        amber: "#d99a00",
-        "amber-d": "#a87a00",
-        coral: "#d9462c",
+        // Tokens que trocam com o tema (ver variáveis em src/index.css).
+        paper: "rgb(var(--paper) / <alpha-value>)",
+        panel: "rgb(var(--panel) / <alpha-value>)",
+        ink: "rgb(var(--ink) / <alpha-value>)",
+        ink2: "rgb(var(--ink2) / <alpha-value>)",
+        rule: "rgb(var(--rule) / <alpha-value>)",
+        pine: "rgb(var(--pine) / <alpha-value>)",
+        "pine-d": "rgb(var(--pine-d) / <alpha-value>)",
+        amber: "rgb(var(--amber) / <alpha-value>)",
+        "amber-d": "rgb(var(--amber-d) / <alpha-value>)",
+        coral: "rgb(var(--coral) / <alpha-value>)",
+        // Board = sempre escuro (Placar ao Vivo e painéis de resultado).
         board: "#14160f",
         board2: "#1d2016",
         boardink: "#ece8db",

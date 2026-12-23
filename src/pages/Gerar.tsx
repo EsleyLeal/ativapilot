@@ -99,7 +99,7 @@ export function Gerar() {
 
   return (
     <div className="mx-auto max-w-[1160px] px-[22px] pb-10">
-      <div className="flex flex-wrap items-baseline gap-3.5 pb-1 pt-6">
+      <div className="flex flex-wrap items-baseline gap-3 pb-1 pt-4">
         <h2 className="font-display text-2xl font-black tracking-tight">
           Ativar
         </h2>
@@ -139,7 +139,7 @@ export function Gerar() {
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-8 md:grid-cols-[1fr_380px]">
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-[1fr_360px]">
             {/* Formulário */}
             <form
               onSubmit={gerar}
@@ -190,7 +190,7 @@ export function Gerar() {
                 )}
               </div>
               {saida ? (
-                <pre className="whitespace-pre-wrap border-2 border-ink bg-board p-4 font-sans text-[13px] leading-relaxed text-boardink">
+                <pre className="whitespace-pre-wrap border-2 border-ink bg-board2 p-4 font-sans text-[13px] leading-relaxed text-boardink">
                   {saida}
                 </pre>
               ) : (
