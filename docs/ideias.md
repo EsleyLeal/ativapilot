@@ -11,7 +11,7 @@ sem sair do AtivaPilot.
 - **Saída:** por MAC — fabricante identificado pelo **OUI** (3 primeiros octetos, tabela pública IEEE),
   MAC normalizado, e marca de inválido/incompleto. Resultado copiável.
 - **Reaproveita** o que já existe: `vendorPorMac()` e o mapa `OUIS` em `src/lib/provisionamento.ts`.
-- **Onde:** opção "Consulta de Fabricante por MAC" no seletor do "Ativar" (onde os analistas gostam de ver).
+- **Onde:** barra fixa no topo do "Ativar" (fora do seletor), input único + Limpar — os analistas usam o tempo todo.
 - **Evoluções:** tabela OUI maior (carregar de um arquivo/JSON em vez do mapa enxuto), cor/ícone por
   fabricante, e cruzar com a ativação (avisar se o vendor do MAC não bate com a OLT escolhida).
 - **Sem dado interno:** só OUI público e exemplos fictícios.

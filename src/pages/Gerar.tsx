@@ -109,6 +109,8 @@ export function Gerar() {
         </span>
       </div>
 
+      <ConsultaMac />
+
       <div className="mb-5 border-b border-rule pb-4">
         <label className={labelCls}>Tipo de serviço</label>
         <select
@@ -125,11 +127,7 @@ export function Gerar() {
       </div>
 
       {servico.custom ? (
-        servico.id === "mac-lookup" ? (
-          <ConsultaMac />
-        ) : (
-          <CtoVerificacao servico={servico} />
-        )
+        <CtoVerificacao servico={servico} />
       ) : (
         <>
           {(msg || erro) && (
