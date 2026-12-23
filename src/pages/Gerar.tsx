@@ -9,6 +9,7 @@ import {
   type Dados,
 } from "../lib/provisionamento";
 import { CtoVerificacao } from "../components/CtoVerificacao";
+import { ConsultaMac } from "../components/ConsultaMac";
 
 const inputCls =
   "w-full border border-rule bg-panel px-3 py-2 text-[14px] text-ink outline-none focus:border-pine";
@@ -124,7 +125,11 @@ export function Gerar() {
       </div>
 
       {servico.custom ? (
-        <CtoVerificacao servico={servico} />
+        servico.id === "mac-lookup" ? (
+          <ConsultaMac />
+        ) : (
+          <CtoVerificacao servico={servico} />
+        )
       ) : (
         <>
           {(msg || erro) && (

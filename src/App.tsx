@@ -3,7 +3,6 @@ import { Masthead, type View } from "./components/Masthead";
 import { Dashboard } from "./pages/Dashboard";
 import { Placar } from "./pages/Placar";
 import { Gerar } from "./pages/Gerar";
-import { Ferramentas } from "./pages/Ferramentas";
 
 type Theme = "light" | "dark";
 
@@ -38,7 +37,6 @@ export default function App() {
       {view === "painel" && <Dashboard />}
       {view === "placar" && <Placar />}
       {view === "gerar" && <Gerar />}
-      {view === "ferramentas" && <Ferramentas />}
     </div>
   );
 }

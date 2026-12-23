@@ -405,6 +405,15 @@ export const SERVICOS: Servico[] = [
     gerar: () => "",
   },
   {
+    id: "mac-lookup",
+    label: "Consulta de Fabricante por MAC",
+    tipoAtivacao: "consulta",
+    tituloRegistro: () => "Consulta de MAC",
+    custom: true,
+    campos: [],
+    gerar: () => "",
+  },
+  {
     id: "equipment-change",
     label: "Troca de equipamento",
     tipoAtivacao: "os",
