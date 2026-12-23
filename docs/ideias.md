@@ -2,7 +2,7 @@
 
 Ideias de funcionalidade anotadas para evoluir o projeto. Marque: ideia, em andamento ou feito.
 
-## Visualizador de MACs (identificar fabricante) — ideia
+## Visualizador de MACs (identificar fabricante) — FEITO (2026-12-23)
 
 Ferramenta rápida para o analista descobrir o **fabricante de um equipamento pelo MAC** (ou serial),
 sem sair do AtivaPilot.

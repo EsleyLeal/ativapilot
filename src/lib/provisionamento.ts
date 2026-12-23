@@ -52,6 +52,30 @@ export function vendorPorMac(valor: string): string | null {
   return OUIS[hex.slice(0, 6)] ?? "não identificado";
 }
 
+export interface MacInfo {
+  entrada: string;
+  formatado: string; // AA:BB:CC:DD:EE:FF
+  vendor: string | null;
+  status: "ok" | "parcial" | "invalido";
+}
+
+// Analisa um MAC (ou OUI) colado em qualquer formato e identifica o fabricante.
+// Aceita a partir de 6 hex (OUI); com 12 é um MAC completo.
+export function analisarMac(valor: string): MacInfo {
+  const entrada = valor.trim();
+  const hex = entrada.replace(/[^0-9a-fA-F]/g, "").toUpperCase();
+  const formatado = (hex.match(/.{1,2}/g) ?? []).join(":");
+  if (hex.length < 6)
+    return { entrada, formatado, vendor: null, status: "invalido" };
+  const vendor = OUIS[hex.slice(0, 6)] ?? "não identificado";
+  return {
+    entrada,
+    formatado,
+    vendor,
+    status: hex.length >= 12 ? "ok" : "parcial",
+  };
+}
+
 export interface Dica {
   ok: boolean;
   texto: string;

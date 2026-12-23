@@ -1,4 +1,4 @@
-export type View = "painel" | "placar" | "gerar";
+export type View = "painel" | "placar" | "gerar" | "ferramentas";
 type Theme = "light" | "dark";
 
 function Logo() {
@@ -111,6 +111,8 @@ export function Masthead({
             <Tab id="placar">Placar ao Vivo</Tab>
             <div className="w-px bg-ink" />
             <Tab id="gerar">Ativar</Tab>
+            <div className="w-px bg-ink" />
+            <Tab id="ferramentas">Ferramentas</Tab>
           </div>
         </div>
       </div>
