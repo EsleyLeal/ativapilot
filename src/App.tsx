@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Masthead, type View } from "./components/Masthead";
 import { Dashboard } from "./pages/Dashboard";
 import { Placar } from "./pages/Placar";
-import { Registrar } from "./pages/Registrar";
+import { Gerar } from "./pages/Gerar";
 
 export default function App() {
   const [view, setView] = useState<View>("painel");
@@ -17,7 +17,7 @@ export default function App() {
       <Masthead view={view} onChange={setView} />
       {view === "painel" && <Dashboard />}
       {view === "placar" && <Placar />}
-      {view === "registrar" && <Registrar />}
+      {view === "gerar" && <Gerar />}
     </div>
   );
 }

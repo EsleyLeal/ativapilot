@@ -55,7 +55,7 @@ export function useDashboard(): DashboardData {
 
 export interface NovaAtivacao {
   cliente: string;
-  tecnico: string;
+  tecnico?: string;
   dataAtivacao: string;
   tipo: string;
   regiao: string;

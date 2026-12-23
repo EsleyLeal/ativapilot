@@ -1,4 +1,4 @@
-export type View = "painel" | "placar" | "registrar";
+export type View = "painel" | "placar" | "gerar";
 
 function Logo({ dark }: { dark: boolean }) {
   const stroke = dark ? "#ece8db" : "#1b1a17";
@@ -75,7 +75,7 @@ export function Masthead({
           <div className={`w-px ${dark ? "bg-boardink" : "bg-ink"}`} />
           <Tab id="placar">Placar ao Vivo</Tab>
           <div className={`w-px ${dark ? "bg-boardink" : "bg-ink"}`} />
-          <Tab id="registrar">Registrar</Tab>
+          <Tab id="gerar">Ativar</Tab>
         </div>
       </div>
     </header>
